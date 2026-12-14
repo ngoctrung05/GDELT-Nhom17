@@ -1,0 +1,95 @@
+# Kafka 3.9 in KRaft mode (combined broker+controller), one pod per broker.
+# Base = 1 broker (k3d); overlays/gke patches 3 replicas, the controller
+# quorum and replication defaults.
+#
+# Addressing: every client uses the Service `kafka` on port 29092 — the same
+# address as docker-compose (`kafka:29092`), so the ClickHouse Kafka-engine
+# DDL and all job defaults work unchanged. Brokers advertise their stable
+# StatefulSet DNS names (kafka-N.kafka-headless:9092).
+apiVersion: v1
+kind: Service
+metadata:
+  name: kafka-headless
+spec:
+  clusterIP: None
+  publishNotReadyAddresses: true   # quorum peers must resolve before Ready
+  selector: {app: kafka}
+  ports:
+    - {name: broker, port: 9092}
+    - {name: controller, port: 9093}
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: kafka
+spec:
+  selector: {app: kafka}
+  ports:
+    - {name: client, port: 29092, targetPort: 9092}
+    - {name: broker, port: 9092, targetPort: 9092}
+---
+apiVersion: apps/v1
+kind: StatefulSet
+metadata:
+  name: kafka
+spec:
+  serviceName: kafka-headless
+  replicas: 1
+  # Parallel start: with a multi-voter KRaft quorum no single pod can become
+  # Ready alone, so OrderedReady would deadlock on kafka-0.
+  podManagementPolicy: Parallel
+  selector:
+    matchLabels: {app: kafka}
+  template:
+    metadata:
+      labels: {app: kafka}
+    spec:
+      securityContext:
+        fsGroup: 1000          # appuser; PVCs mount root-owned otherwise
+      terminationGracePeriodSeconds: 60
+      containers:
+        - name: kafka
+          image: apache/kafka:3.9.1
+          # node id = StatefulSet ordinal; advertise the stable pod DNS name
+          command: ["sh", "-c"]
+          args:
+            - export KAFKA_NODE_ID=${HOSTNAME##*-};
+              export KAFKA_ADVERTISED_LISTENERS=PLAINTEXT://${HOSTNAME}.kafka-headless:9092;
+              exec /__cacert_entrypoint.sh /etc/kafka/docker/run
+          ports:
+            - {containerPort: 9092, name: broker}
+            - {containerPort: 9093, name: controller}
+          env:
+            - {name: CLUSTER_ID, value: gdeltKRaftCluster0001A}
+            - {name: KAFKA_PROCESS_ROLES, value: "broker,controller"}
+            - {name: KAFKA_LISTENERS, value: "PLAINTEXT://:9092,CONTROLLER://:9093"}
+            - {name: KAFKA_LISTENER_SECURITY_PROTOCOL_MAP, value: "CONTROLLER:PLAINTEXT,PLAINTEXT:PLAINTEXT"}
+            - {name: KAFKA_CONTROLLER_LISTENER_NAMES, value: CONTROLLER}
+            - {name: KAFKA_INTER_BROKER_LISTENER_NAME, value: PLAINTEXT}
+            - {name: KAFKA_CONTROLLER_QUORUM_VOTERS, value: "0@kafka-0.kafka-headless:9093"}
+            - {name: KAFKA_AUTO_CREATE_TOPICS_ENABLE, value: "false"}
+            - {name: KAFKA_OFFSETS_TOPIC_REPLICATION_FACTOR, value: "1"}
+            - {name: KAFKA_TRANSACTION_STATE_LOG_REPLICATION_FACTOR, value: "1"}
+            - {name: KAFKA_TRANSACTION_STATE_LOG_MIN_ISR, value: "1"}
+            - {name: KAFKA_DEFAULT_REPLICATION_FACTOR, value: "1"}
+            - {name: KAFKA_MIN_INSYNC_REPLICAS, value: "1"}
+            - {name: KAFKA_LOG_RETENTION_HOURS, value: "168"}
+            # subdirectory: a fresh disk's lost+found is not a valid log dir
+            - {name: KAFKA_LOG_DIRS, value: /var/lib/kafka/data/logs}
+            - {name: KAFKA_HEAP_OPTS, value: "-Xms1g -Xmx1g"}
+          readinessProbe:
+            tcpSocket: {port: 9092}
+            initialDelaySeconds: 15
+            periodSeconds: 10
+          resources:
+            requests: {cpu: 250m, memory: 1536Mi}
+            limits: {memory: 2Gi}
+          volumeMounts:
+            - {name: data, mountPath: /var/lib/kafka/data}
+  volumeClaimTemplates:
+    - metadata:
+        name: data
+      spec:
+        accessModes: ["ReadWriteOnce"]
+        resources:
+          requests: {storage: 10Gi}

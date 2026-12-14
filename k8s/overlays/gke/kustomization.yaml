@@ -1,0 +1,43 @@
+# Google Kubernetes Engine (4 x e2-standard-4 = 16 vCPU / 64 GB; GKE keeps
+# ~2.7 GB per node, ~13 GiB allocatable each). Object storage is Google Cloud
+# Storage (no LocalStack), so the raw zone, the Iceberg lake and the
+# streaming checkpoints survive pod/node loss;
+# Spark reaches it through Workload Identity (no key files).
+# Kafka: 3 brokers, replication factor 3, min ISR 2 — a broker can be killed
+# in the fault-injection experiment without losing acknowledged records.
+apiVersion: kustomize.config.k8s.io/v1beta1
+kind: Kustomization
+namespace: gdelt
+resources:
+  - ../../base
+patches:
+  - path: kafka-3-brokers.yaml
+  # Workload Identity: Spark driver + executor pods (KSA spark) and the
+  # ingestion pods (KSA gdelt-ingest) act as the pipeline service account —
+  # GCS access without keys. deploy.sh substitutes __GCP_SA__.
+  - target: {kind: ServiceAccount, name: "spark|gdelt-ingest"}
+    patch: |-
+      - op: add
+        path: /metadata/annotations
+        value:
+          iam.gke.io/gcp-service-account: __GCP_SA__
+  - target: {kind: StatefulSet}
+    patch: |-
+      - op: add
+        path: /spec/volumeClaimTemplates/0/spec/storageClassName
+        value: standard          # pd-standard (cheapest persistent disk)
+  # 8 weeks of raw Events + GKG take ~23 GB per broker (RF3 = every broker
+  # holds every partition) before the Gold/burst changelogs. Grow a running
+  # cluster by patching the PVCs (pd-standard expands online), NOT this value:
+  # volumeClaimTemplates are immutable, so editing it breaks deploy.sh.
+  #   kubectl -n gdelt patch pvc data-kafka-0 -p '{"spec":{"resources":{"requests":{"storage":"80Gi"}}}}'
+  - target: {kind: StatefulSet, name: kafka}
+    patch: |-
+      - op: replace
+        path: /spec/volumeClaimTemplates/0/spec/resources/requests/storage
+        value: 30Gi
+  - target: {kind: StatefulSet, name: clickhouse}
+    patch: |-
+      - op: replace
+        path: /spec/volumeClaimTemplates/0/spec/resources/requests/storage
+        value: 20Gi

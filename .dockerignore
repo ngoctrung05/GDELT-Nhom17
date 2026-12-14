@@ -1,0 +1,8 @@
+.git
+.venv
+data
+docs
+**/__pycache__
+# never bake credentials or local config into images
+k8s/config.env
+k8s/.secrets

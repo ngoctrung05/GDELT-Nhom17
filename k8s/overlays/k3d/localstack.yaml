@@ -1,0 +1,44 @@
+# S3-compatible object store for the laptop cluster (same image and bucket
+# bootstrap as docker-compose; ConfigMap `localstack-init` is built by
+# deploy.sh from docker/localstack/init/). Service name `s3` keeps the
+# compose endpoint http://s3:4566.
+apiVersion: v1
+kind: Service
+metadata:
+  name: s3
+spec:
+  selector: {app: localstack}
+  ports:
+    - {name: s3, port: 4566}
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: localstack
+spec:
+  replicas: 1
+  selector:
+    matchLabels: {app: localstack}
+  template:
+    metadata:
+      labels: {app: localstack}
+    spec:
+      containers:
+        - name: localstack
+          image: localstack/localstack:4.14
+          ports:
+            - {containerPort: 4566, name: s3}
+          env:
+            - {name: SERVICES, value: s3}
+            - {name: AWS_DEFAULT_REGION, value: us-east-1}
+          readinessProbe:
+            httpGet: {path: /_localstack/health, port: 4566}
+            periodSeconds: 5
+          resources:
+            requests: {cpu: 200m, memory: 512Mi}
+            limits: {memory: 1Gi}
+          volumeMounts:
+            - {name: init, mountPath: /etc/localstack/init/ready.d}
+      volumes:
+        - name: init
+          configMap: {name: localstack-init, defaultMode: 0755}

@@ -1,0 +1,65 @@
+==> 11:59:25 1/6 Loading 2026-12-09 .. now as burst history (slots not published yet are skipped)
+2026-12-12 05:15:01,955 [INFO] Total: events: 361108 records from 310 file(s), gkg: 346335 records from 310 file(s)
+==> 12:19:48 2/6 Follower starts at 2026-12-12 05:30; waiting for Gold and bursts to catch up
+deployment.apps/ingest-follow scaled
+==> 12:19:53 drain: target 2026-12-12 05:15, slowest aggregate at 2026-12-10 00:30, queries done 3/4
+==> 12:20:57 drain: target 2026-12-12 05:15, slowest aggregate at 2026-12-10 00:30, queries done 3/4
+==> 12:22:00 drain: target 2026-12-12 05:15, slowest aggregate at 2026-12-10 00:30, queries done 3/4
+==> 12:23:04 drain: target 2026-12-12 05:15, slowest aggregate at 2026-12-10 00:30, queries done 3/4
+==> 12:24:08 drain: target 2026-12-12 05:15, slowest aggregate at 2026-12-11 17:45, queries done 3/4
+==> 12:25:12 drain: target 2026-12-12 05:15, slowest aggregate at 2026-12-11 17:45, queries done 3/4
+==> 12:26:15 drain: target 2026-12-12 05:15, slowest aggregate at 2026-12-11 17:45, queries done 3/4
+==> 12:27:19 drain: target 2026-12-12 05:15, slowest aggregate at 2026-12-11 17:45, queries done 3/4
+==> 12:28:23 drain: target 2026-12-12 05:15, slowest aggregate at 2026-12-11 17:45, queries done 3/4
+==> 12:29:27 drain: target 2026-12-12 05:15, slowest aggregate at 2026-12-11 17:45, queries done 3/4
+==> 12:30:33 drain: target 2026-12-12 05:15, slowest aggregate at 2026-12-11 17:45, queries done 3/4
+==> 12:31:36 drain: target 2026-12-12 05:15, slowest aggregate at 2026-12-11 17:45, queries done 3/4
+==> 12:32:40 drain: target 2026-12-12 05:15, slowest aggregate at 2026-12-11 17:45, queries done 4/4
+==> 12:33:44 drain: target 2026-12-12 05:15, slowest aggregate at 2026-12-12 05:15, queries done 4/4
+==> 12:34:44 3/6 Measuring the live run for 120 min
+==> 12:44:46 live: newest window 2026-12-12 05:15:00.000
+==> 12:54:47 live: newest window 2026-12-12 05:15:00.000
+==> 13:04:49 live: newest window 2026-12-12 05:15:00.000
+==> 13:14:51 live: newest window 2026-12-12 05:15:00.000
+==> 13:24:53 live: newest window 2026-12-12 06:30:00.000
+==> 13:34:54 live: newest window 2026-12-12 06:30:00.000
+==> 13:44:56 live: newest window 2026-12-12 06:45:00.000
+==> 13:54:58 live: newest window 2026-12-12 07:00:00.000
+==> 14:05:00 live: newest window 2026-12-12 07:00:00.000
+==> 14:15:02 live: newest window 2026-12-12 07:15:00.000
+==> 14:25:04 live: newest window 2026-12-12 07:30:00.000
+==> 14:35:07 live: newest window 2026-12-12 07:30:00.000
+==> 14:35:07 4/6 Stopping ingestion, draining Gold
+deployment.apps/ingest-follow scaled
+==> 14:35:13 drain: target 2026-12-12 07:30, slowest aggregate at 2026-12-12 07:30, queries done 4/4
+deployment.apps/ingest-follow scaled
+job.batch "gold-live" deleted from gdelt namespace
+job.batch "bursts-live" deleted from gdelt namespace
+==> Live pipeline stopped (checkpoints kept; live-start resumes).
+==> 14:36:15 5/6 Reports
+==> Refreshing Silver (events + GKG) so reconciliation compares like with like
+==> Data-quality report
+[merge] wrote /home/ngoctrung05/SoICT/BigData/Global-News-Event-Stream-Analytics-with-GDELT/docs/cluster/data_quality_report.md
+==> Gold <-> Silver reconciliation
+==> W6/W7 analytics report
+Report: /home/ngoctrung05/SoICT/BigData/Global-News-Event-Stream-Analytics-with-GDELT/docs/cluster/analytics_report.md
+[vi] gold_validation.md: phrase not found: Top-5 country totals agree: EXACT
+[vi] gold_validation.md: phrase not found: roots) — MATCHES Silver
+[vi] wrote /home/ngoctrung05/SoICT/BigData/Global-News-Event-Stream-Analytics-with-GDELT/docs/cluster/analytics_report.vi.md
+[vi] wrote /home/ngoctrung05/SoICT/BigData/Global-News-Event-Stream-Analytics-with-GDELT/docs/cluster/data_quality_report.vi.md
+[vi] wrote /home/ngoctrung05/SoICT/BigData/Global-News-Event-Stream-Analytics-with-GDELT/docs/cluster/gold_validation.vi.md
+==> Reports in /home/ngoctrung05/SoICT/BigData/Global-News-Event-Stream-Analytics-with-GDELT/docs/cluster/
+/home/ngoctrung05/SoICT/BigData/Global-News-Event-Stream-Analytics-with-GDELT/docs/cluster/analytics_report.md
+/home/ngoctrung05/SoICT/BigData/Global-News-Event-Stream-Analytics-with-GDELT/docs/cluster/analytics_report.vi.md
+/home/ngoctrung05/SoICT/BigData/Global-News-Event-Stream-Analytics-with-GDELT/docs/cluster/data_quality_report.md
+/home/ngoctrung05/SoICT/BigData/Global-News-Event-Stream-Analytics-with-GDELT/docs/cluster/data_quality_report.vi.md
+/home/ngoctrung05/SoICT/BigData/Global-News-Event-Stream-Analytics-with-GDELT/docs/cluster/gold_validation.md
+/home/ngoctrung05/SoICT/BigData/Global-News-Event-Stream-Analytics-with-GDELT/docs/cluster/gold_validation.vi.md
+==> 14:53:03 6/6 Done
+==> 14:53:03 Pausing the cluster
+deployment.apps/ingest-follow scaled
+==> Live pipeline stopped (checkpoints kept; live-start resumes).
+Resizing gdelt...
+...................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................done.
+Updated [https://container.googleapis.com/v1/projects/project-749184c6-2460-43a9-b7e/zones/us-central1-a/clusters/gdelt].
+==> Paused: no VM cost now (disks and buckets still cost a few cents/day).

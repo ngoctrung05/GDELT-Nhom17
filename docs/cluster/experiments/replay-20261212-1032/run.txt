@@ -1,0 +1,48 @@
+
+[2026-12-12 03:32:03 UTC] Live jobs:
+bursts-live-exec-1           1/1     Running   0             12m
+bursts-live-exec-2           1/1     Running   0             12m
+bursts-live-swxvb            1/1     Running   0             13m
+gold-live-exec-1             1/1     Running   0             12m
+gold-live-exec-2             1/1     Running   0             12m
+gold-live-nsw97              1/1     Running   0             13m
+
+[2026-12-12 03:32:04 UTC] Starting paced replay 2024-02-26..2024-02-27 (20 s per 15-min slot)
+==> Job demo started  logs: kubectl -n gdelt logs -f job/demo
+
+[2026-12-12 03:32:07 UTC] Waiting 1200 s before the ClickHouse fault (F4)
+2026-12-12 03:51:43,712 [INFO] 20240226143000: events=1931 gkg=1946
+2026-12-12 03:52:02,016 [INFO] 20240226144500: events=1708 gkg=1876
+
+[2026-12-12 03:52:08 UTC] F4: rows in gold_country_agg BEFORE
+566867
+
+[2026-12-12 03:52:10 UTC] F4: deleting pod clickhouse-0 (simulated serving-layer crash)
+pod "clickhouse-0" deleted from gdelt namespace
+clickhouse-0   1/1   Terminating   0     14h
+clickhouse-0   1/1   Terminating   0     14h
+clickhouse-0   0/1   ContainerCreating   0     4s
+clickhouse-0   0/1   Running   0     8s
+clickhouse-0   0/1   Running   0     13s
+
+[2026-12-12 03:52:34 UTC] F4: clickhouse-0 Ready again after 23 s
+
+[2026-12-12 03:52:39 UTC] F4: rows AFTER = 566867 (before 566867); queries OK 28 s after the kill
+
+[2026-12-12 03:54:40 UTC] F4: rows 2 min later = 568320 (consumers caught up from Kafka)
+NOTE: restart k8s/bin/port-forward.sh if Grafana stays on 'No data'.
+
+[2026-12-12 03:54:40 UTC] Waiting for the replay job to finish
+job.batch/demo condition met
+2026-12-12 04:35:41,418 [INFO] 20240227233000: events=1035 gkg=1814
+2026-12-12 04:36:02,234 [INFO] 20240227234500: events=1611 gkg=2044
+2026-12-12 04:36:02,235 [INFO] Total: events: 308486 records from 192 file(s), gkg: 335974 records from 192 file(s)
+
+[2026-12-12 04:39:06 UTC] Replay done. Latest windows in ClickHouse:
+   ┌─granularity─┬───────max(window_start)─┐
+1. │ 1h          │ 2024-02-27 20:00:00.000 │
+2. │ 15m         │ 2024-02-27 20:30:00.000 │
+3. │ 24h         │ 2024-02-27 00:00:00.000 │
+   └─────────────┴─────────────────────────┘
+
+[2026-12-12 04:39:09 UTC] Demo finished. Log: /home/ngoctrung05/SoICT/BigData/Global-News-Event-Stream-Analytics-with-GDELT/docs/cluster/.demo-replay.log

@@ -1,0 +1,6 @@
+requests>=2.31.0
+kafka-python>=2.0.2
+python-dotenv>=1.0.0
+boto3>=1.34.0
+# raw zone on Google Cloud Storage (RAW_STORE=gcs, GKE: Workload Identity)
+google-cloud-storage>=2.14.0

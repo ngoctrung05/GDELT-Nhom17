@@ -1,0 +1,11 @@
+# Streaming checkpoints on k3d (single node: the local-path volume is visible
+# to the driver and every executor pod). GKE uses gs:// instead.
+apiVersion: v1
+kind: PersistentVolumeClaim
+metadata:
+  name: spark-checkpoints
+spec:
+  accessModes: ["ReadWriteOnce"]
+  storageClassName: local-path
+  resources:
+    requests: {storage: 5Gi}

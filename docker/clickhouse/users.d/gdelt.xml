@@ -1,0 +1,18 @@
+<!-- Network user for Grafana, host scripts and the Spark metrics listener.
+     The image's `default` user only accepts localhost (no password), which
+     keeps `docker exec gdelt-clickhouse clickhouse-client` working; every
+     remote client uses this account instead. Password comes from the
+     CLICKHOUSE_GDELT_PASSWORD env (compose default "gdelt" — change it for
+     any shared/cloud deployment). -->
+<clickhouse>
+    <users>
+        <gdelt>
+            <password from_env="CLICKHOUSE_GDELT_PASSWORD" />
+            <networks>
+                <ip>::/0</ip>
+            </networks>
+            <profile>default</profile>
+            <quota>default</quota>
+        </gdelt>
+    </users>
+</clickhouse>

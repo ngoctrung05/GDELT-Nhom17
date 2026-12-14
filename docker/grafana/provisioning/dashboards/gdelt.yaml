@@ -1,0 +1,9 @@
+apiVersion: 1
+providers:
+  - name: gdelt
+    folder: GDELT
+    type: file
+    disableDeletion: true
+    allowUiUpdates: true
+    options:
+      path: /etc/grafana/dashboards

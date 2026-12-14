@@ -1,0 +1,1011 @@
+{
+  "uid": "gdelt-news",
+  "title": "GDELT Global News Event Stream",
+  "tags": [
+    "gdelt",
+    "streaming"
+  ],
+  "timezone": "utc",
+  "schemaVersion": 39,
+  "version": 1,
+  "editable": true,
+  "refresh": "30s",
+  "time": {
+    "from": "2024-01-01T00:00:00.000Z",
+    "to": "2024-01-09T00:00:00.000Z"
+  },
+  "templating": {
+    "list": [
+      {
+        "name": "granularity",
+        "label": "Window",
+        "type": "custom",
+        "query": "15m,1h,24h",
+        "multi": false,
+        "includeAll": false,
+        "current": {
+          "text": "1h",
+          "value": "1h"
+        },
+        "options": [
+          {
+            "text": "15m",
+            "value": "15m",
+            "selected": false
+          },
+          {
+            "text": "1h",
+            "value": "1h",
+            "selected": true
+          },
+          {
+            "text": "24h",
+            "value": "24h",
+            "selected": false
+          }
+        ]
+      },
+      {
+        "name": "subject_type",
+        "label": "Subjects",
+        "type": "custom",
+        "query": "theme,person,organization,country",
+        "multi": true,
+        "includeAll": false,
+        "current": {
+          "text": [
+            "theme",
+            "person",
+            "organization",
+            "country"
+          ],
+          "value": [
+            "theme",
+            "person",
+            "organization",
+            "country"
+          ]
+        },
+        "options": [
+          {
+            "text": "theme",
+            "value": "theme",
+            "selected": true
+          },
+          {
+            "text": "person",
+            "value": "person",
+            "selected": true
+          },
+          {
+            "text": "organization",
+            "value": "organization",
+            "selected": true
+          },
+          {
+            "text": "country",
+            "value": "country",
+            "selected": true
+          }
+        ]
+      }
+    ]
+  },
+  "panels": [
+    {
+      "id": 1,
+      "type": "stat",
+      "title": "Events (distinct)",
+      "description": "GDELT 2.0 Events in the selected event-time range (exact distinct).",
+      "datasource": {
+        "type": "grafana-clickhouse-datasource",
+        "uid": "clickhouse"
+      },
+      "gridPos": {
+        "x": 0,
+        "y": 0,
+        "w": 4,
+        "h": 4
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "grafana-clickhouse-datasource",
+            "uid": "clickhouse"
+          },
+          "editorType": "sql",
+          "format": 1,
+          "queryType": "table",
+          "rawSql": "SELECT sum(distinct_events) FROM gdelt.gold_country_agg FINAL WHERE granularity = '${granularity}' AND $__timeFilter(window_start)"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "short"
+        },
+        "overrides": []
+      },
+      "options": {
+        "reduceOptions": {
+          "calcs": [
+            "lastNotNull"
+          ],
+          "values": false
+        },
+        "colorMode": "value",
+        "graphMode": "none",
+        "textMode": "value"
+      }
+    },
+    {
+      "id": 2,
+      "type": "stat",
+      "title": "News articles (GKG)",
+      "description": "",
+      "datasource": {
+        "type": "grafana-clickhouse-datasource",
+        "uid": "clickhouse"
+      },
+      "gridPos": {
+        "x": 4,
+        "y": 0,
+        "w": 4,
+        "h": 4
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "grafana-clickhouse-datasource",
+            "uid": "clickhouse"
+          },
+          "editorType": "sql",
+          "format": 1,
+          "queryType": "table",
+          "rawSql": "SELECT sum(doc_count) FROM gdelt.gold_topic_agg FINAL WHERE granularity = '${granularity}' AND topic_type = 'total' AND $__timeFilter(window_start)"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "short"
+        },
+        "overrides": []
+      },
+      "options": {
+        "reduceOptions": {
+          "calcs": [
+            "lastNotNull"
+          ],
+          "values": false
+        },
+        "colorMode": "value",
+        "graphMode": "none",
+        "textMode": "value"
+      }
+    },
+    {
+      "id": 3,
+      "type": "stat",
+      "title": "Bursts in latest window",
+      "description": "Subjects flagged is_burst in the newest scored window of the range.",
+      "datasource": {
+        "type": "grafana-clickhouse-datasource",
+        "uid": "clickhouse"
+      },
+      "gridPos": {
+        "x": 8,
+        "y": 0,
+        "w": 4,
+        "h": 4
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "grafana-clickhouse-datasource",
+            "uid": "clickhouse"
+          },
+          "editorType": "sql",
+          "format": 1,
+          "queryType": "table",
+          "rawSql": "SELECT count() FROM gdelt.burst_scores FINAL WHERE granularity = '${granularity}' AND is_burst AND window_start = (SELECT max(window_start) FROM gdelt.burst_scores WHERE granularity = '${granularity}' AND $__timeFilter(window_start))"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "short"
+        },
+        "overrides": []
+      },
+      "options": {
+        "reduceOptions": {
+          "calcs": [
+            "lastNotNull"
+          ],
+          "values": false
+        },
+        "colorMode": "value",
+        "graphMode": "none",
+        "textMode": "value"
+      }
+    },
+    {
+      "id": 4,
+      "type": "stat",
+      "title": "Latest window (UTC)",
+      "description": "",
+      "datasource": {
+        "type": "grafana-clickhouse-datasource",
+        "uid": "clickhouse"
+      },
+      "gridPos": {
+        "x": 12,
+        "y": 0,
+        "w": 4,
+        "h": 4
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "grafana-clickhouse-datasource",
+            "uid": "clickhouse"
+          },
+          "editorType": "sql",
+          "format": 1,
+          "queryType": "table",
+          "rawSql": "SELECT toUnixTimestamp(max(window_start)) * 1000 FROM gdelt.gold_country_agg WHERE granularity = '${granularity}' AND $__timeFilter(window_start)"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "dateTimeAsIso"
+        },
+        "overrides": []
+      },
+      "options": {
+        "reduceOptions": {
+          "calcs": [
+            "lastNotNull"
+          ],
+          "values": false
+        },
+        "colorMode": "value",
+        "graphMode": "none",
+        "textMode": "value"
+      }
+    },
+    {
+      "id": 5,
+      "type": "stat",
+      "title": "End-to-end latency p50 (last 3 h)",
+      "description": "Newest Kafka publish (max_ingest_ts) in a micro-batch -> its ClickHouse arrival; one sample per batch and aggregate type.",
+      "datasource": {
+        "type": "grafana-clickhouse-datasource",
+        "uid": "clickhouse"
+      },
+      "gridPos": {
+        "x": 16,
+        "y": 0,
+        "w": 4,
+        "h": 4
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "grafana-clickhouse-datasource",
+            "uid": "clickhouse"
+          },
+          "editorType": "sql",
+          "format": 1,
+          "queryType": "table",
+          "rawSql": "SELECT quantile(0.5)(end_to_end_s) FROM gdelt.pipeline_latency_batches WHERE $__timeFilter(inserted_at)"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "s"
+        },
+        "overrides": []
+      },
+      "options": {
+        "reduceOptions": {
+          "calcs": [
+            "lastNotNull"
+          ],
+          "values": false
+        },
+        "colorMode": "value",
+        "graphMode": "none",
+        "textMode": "value"
+      },
+      "timeFrom": "3h",
+      "hideTimeOverride": false
+    },
+    {
+      "id": 6,
+      "type": "stat",
+      "title": "End-to-end latency p95 (last 3 h)",
+      "description": "",
+      "datasource": {
+        "type": "grafana-clickhouse-datasource",
+        "uid": "clickhouse"
+      },
+      "gridPos": {
+        "x": 20,
+        "y": 0,
+        "w": 4,
+        "h": 4
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "grafana-clickhouse-datasource",
+            "uid": "clickhouse"
+          },
+          "editorType": "sql",
+          "format": 1,
+          "queryType": "table",
+          "rawSql": "SELECT quantile(0.95)(end_to_end_s) FROM gdelt.pipeline_latency_batches WHERE $__timeFilter(inserted_at)"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "s"
+        },
+        "overrides": []
+      },
+      "options": {
+        "reduceOptions": {
+          "calcs": [
+            "lastNotNull"
+          ],
+          "values": false
+        },
+        "colorMode": "value",
+        "graphMode": "none",
+        "textMode": "value"
+      },
+      "timeFrom": "3h",
+      "hideTimeOverride": false
+    },
+    {
+      "id": 7,
+      "type": "timeseries",
+      "title": "Event counts by country (top 8, ${granularity} windows)",
+      "description": "",
+      "datasource": {
+        "type": "grafana-clickhouse-datasource",
+        "uid": "clickhouse"
+      },
+      "gridPos": {
+        "x": 0,
+        "y": 4,
+        "w": 16,
+        "h": 9
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "grafana-clickhouse-datasource",
+            "uid": "clickhouse"
+          },
+          "editorType": "sql",
+          "format": 0,
+          "queryType": "timeseries",
+          "rawSql": "SELECT window_start AS time, country, sum(distinct_events) AS events FROM gdelt.gold_country_agg FINAL WHERE granularity = '${granularity}' AND $__timeFilter(window_start) AND country IN ( SELECT country FROM gdelt.gold_country_agg FINAL WHERE granularity = '${granularity}' AND $__timeFilter(window_start) AND country != 'UNK' GROUP BY country ORDER BY sum(distinct_events) DESC LIMIT 8) GROUP BY time, country ORDER BY time"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "short",
+          "custom": {
+            "drawStyle": "line",
+            "lineWidth": 1,
+            "fillOpacity": 10,
+            "showPoints": "never",
+            "stacking": {
+              "mode": "none"
+            }
+          }
+        },
+        "overrides": []
+      },
+      "options": {
+        "legend": {
+          "displayMode": "list",
+          "placement": "bottom"
+        },
+        "tooltip": {
+          "mode": "multi",
+          "sort": "desc"
+        }
+      }
+    },
+    {
+      "id": 8,
+      "type": "piechart",
+      "title": "Event-category distribution (CAMEO root)",
+      "description": "",
+      "datasource": {
+        "type": "grafana-clickhouse-datasource",
+        "uid": "clickhouse"
+      },
+      "gridPos": {
+        "x": 16,
+        "y": 4,
+        "w": 8,
+        "h": 9
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "grafana-clickhouse-datasource",
+            "uid": "clickhouse"
+          },
+          "editorType": "sql",
+          "format": 1,
+          "queryType": "table",
+          "rawSql": "SELECT coalesce(cameo_label, eventrootcode) AS category, sum(event_count) AS events FROM gdelt.gold_category_agg FINAL WHERE granularity = '${granularity}' AND $__timeFilter(window_start) GROUP BY category ORDER BY events DESC"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {},
+        "overrides": []
+      },
+      "options": {
+        "reduceOptions": {
+          "values": true,
+          "calcs": [
+            "lastNotNull"
+          ]
+        },
+        "pieType": "donut",
+        "legend": {
+          "displayMode": "table",
+          "placement": "right",
+          "values": [
+            "percent"
+          ]
+        }
+      }
+    },
+    {
+      "id": 9,
+      "type": "table",
+      "title": "Rising topics \u2014 latest ${granularity} window vs historical baseline",
+      "description": "The required function: subjects whose share of coverage rose most strongly in the latest window relative to their own baseline (z of volume-normalized share; burst = z>=3, lift>=3, observed>=5/10/30 for 15m/1h/24h).",
+      "datasource": {
+        "type": "grafana-clickhouse-datasource",
+        "uid": "clickhouse"
+      },
+      "gridPos": {
+        "x": 0,
+        "y": 13,
+        "w": 12,
+        "h": 11
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "grafana-clickhouse-datasource",
+            "uid": "clickhouse"
+          },
+          "editorType": "sql",
+          "format": 1,
+          "queryType": "table",
+          "rawSql": "SELECT subject_type AS type, subject, observed, round(expected, 1) AS expected, round(lift, 2) AS lift, round(zscore, 2) AS z, is_burst AS burst, window_start FROM gdelt.burst_scores FINAL WHERE granularity = '${granularity}' AND window_start = (SELECT max(window_start) FROM gdelt.burst_scores WHERE granularity = '${granularity}' AND $__timeFilter(window_start)) AND subject_type IN (${subject_type:singlequote}) ORDER BY zscore DESC LIMIT 25"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {},
+        "overrides": []
+      },
+      "options": {
+        "showHeader": true,
+        "cellHeight": "sm"
+      }
+    },
+    {
+      "id": 10,
+      "type": "geomap",
+      "title": "Where the news happens (1\u00b0 cells, ${granularity} windows in range)",
+      "description": "",
+      "datasource": {
+        "type": "grafana-clickhouse-datasource",
+        "uid": "clickhouse"
+      },
+      "gridPos": {
+        "x": 12,
+        "y": 13,
+        "w": 12,
+        "h": 11
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "grafana-clickhouse-datasource",
+            "uid": "clickhouse"
+          },
+          "editorType": "sql",
+          "format": 1,
+          "queryType": "table",
+          "rawSql": "SELECT cell_lat AS latitude, cell_lon AS longitude, sum(event_count) AS events FROM gdelt.gold_geo_agg FINAL WHERE granularity = '${granularity}' AND $__timeFilter(window_start) GROUP BY latitude, longitude HAVING events >= 3"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {},
+        "overrides": []
+      },
+      "options": {
+        "view": {
+          "id": "coords",
+          "lat": 25,
+          "lon": 10,
+          "zoom": 2
+        },
+        "controls": {
+          "showZoom": true,
+          "mouseWheelZoom": true
+        },
+        "basemap": {
+          "type": "osm-standard",
+          "name": "Basemap",
+          "config": {}
+        },
+        "layers": [
+          {
+            "type": "markers",
+            "name": "events",
+            "location": {
+              "mode": "coords",
+              "latitude": "latitude",
+              "longitude": "longitude"
+            },
+            "config": {
+              "size": {
+                "field": "events",
+                "min": 1,
+                "max": 10,
+                "fixed": 5
+              },
+              "color": {
+                "field": "events",
+                "fixed": "dark-orange"
+              },
+              "fillOpacity": 0.5,
+              "showLegend": true
+            }
+          }
+        ]
+      }
+    },
+    {
+      "id": 11,
+      "type": "timeseries",
+      "title": "Media attention: top themes (share of articles)",
+      "description": "",
+      "datasource": {
+        "type": "grafana-clickhouse-datasource",
+        "uid": "clickhouse"
+      },
+      "gridPos": {
+        "x": 0,
+        "y": 24,
+        "w": 12,
+        "h": 9
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "grafana-clickhouse-datasource",
+            "uid": "clickhouse"
+          },
+          "editorType": "sql",
+          "format": 0,
+          "queryType": "timeseries",
+          "rawSql": "SELECT t.window_start AS time, t.topic AS theme, t.doc_count / tot.doc_count AS share FROM (SELECT window_start, topic, doc_count FROM gdelt.gold_topic_agg FINAL WHERE granularity = '${granularity}' AND topic_type = 'theme' AND $__timeFilter(window_start) AND topic IN (SELECT topic FROM gdelt.gold_topic_agg FINAL WHERE granularity = '${granularity}' AND topic_type = 'theme' AND $__timeFilter(window_start) AND NOT startsWith(topic, 'TAX_FNCACT') AND NOT startsWith(topic, 'TAX_ETHNICITY') AND NOT startsWith(topic, 'TAX_WORLDLANGUAGES') AND NOT startsWith(topic, 'CRISISLEX_CRISISLEXREC') AND topic NOT IN ('GENERAL_GOVERNMENT', 'EPU_POLICY', 'LEADER', 'USPEC_POLITICS_GENERAL1', 'MEDIA_MSM', 'TAX_POLITICAL_PARTY', 'SOC_POINTSOFINTEREST', 'UNGP_FORESTS_RIVERS_OCEANS') GROUP BY topic ORDER BY sum(doc_count) DESC LIMIT 6)) AS t INNER JOIN (SELECT window_start, doc_count FROM gdelt.gold_topic_agg FINAL WHERE granularity = '${granularity}' AND topic_type = 'total' AND $__timeFilter(window_start)) AS tot USING (window_start) ORDER BY time"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "percentunit",
+          "custom": {
+            "drawStyle": "line",
+            "lineWidth": 1,
+            "fillOpacity": 10,
+            "showPoints": "never",
+            "stacking": {
+              "mode": "none"
+            }
+          }
+        },
+        "overrides": []
+      },
+      "options": {
+        "legend": {
+          "displayMode": "list",
+          "placement": "bottom"
+        },
+        "tooltip": {
+          "mode": "multi",
+          "sort": "desc"
+        }
+      }
+    },
+    {
+      "id": 12,
+      "type": "timeseries",
+      "title": "Bursts per window by subject type",
+      "description": "",
+      "datasource": {
+        "type": "grafana-clickhouse-datasource",
+        "uid": "clickhouse"
+      },
+      "gridPos": {
+        "x": 12,
+        "y": 24,
+        "w": 12,
+        "h": 9
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "grafana-clickhouse-datasource",
+            "uid": "clickhouse"
+          },
+          "editorType": "sql",
+          "format": 0,
+          "queryType": "timeseries",
+          "rawSql": "SELECT window_start AS time, subject_type, countIf(is_burst) AS bursts FROM gdelt.burst_scores FINAL WHERE granularity = '${granularity}' AND $__timeFilter(window_start) GROUP BY time, subject_type ORDER BY time"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "short",
+          "custom": {
+            "drawStyle": "line",
+            "lineWidth": 1,
+            "fillOpacity": 10,
+            "showPoints": "never",
+            "stacking": {
+              "mode": "normal"
+            }
+          }
+        },
+        "overrides": []
+      },
+      "options": {
+        "legend": {
+          "displayMode": "list",
+          "placement": "bottom"
+        },
+        "tooltip": {
+          "mode": "multi",
+          "sort": "desc"
+        }
+      }
+    },
+    {
+      "id": 13,
+      "type": "timeseries",
+      "title": "Geographical concentration (effective number of countries)",
+      "description": "1/HHI over countries' share of located events: low = coverage concentrated on few countries.",
+      "datasource": {
+        "type": "grafana-clickhouse-datasource",
+        "uid": "clickhouse"
+      },
+      "gridPos": {
+        "x": 0,
+        "y": 33,
+        "w": 12,
+        "h": 8
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "grafana-clickhouse-datasource",
+            "uid": "clickhouse"
+          },
+          "editorType": "sql",
+          "format": 0,
+          "queryType": "timeseries",
+          "rawSql": "SELECT window_start AS time, effective_countries, top_share * 100 AS top_country_share_pct FROM gdelt.geo_concentration WHERE granularity = '${granularity}' AND $__timeFilter(window_start) ORDER BY time"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "short",
+          "custom": {
+            "drawStyle": "line",
+            "lineWidth": 1,
+            "fillOpacity": 10,
+            "showPoints": "never",
+            "stacking": {
+              "mode": "none"
+            }
+          }
+        },
+        "overrides": []
+      },
+      "options": {
+        "legend": {
+          "displayMode": "list",
+          "placement": "bottom"
+        },
+        "tooltip": {
+          "mode": "multi",
+          "sort": "desc"
+        }
+      }
+    },
+    {
+      "id": 14,
+      "type": "table",
+      "title": "Top country per window (latest 12)",
+      "description": "",
+      "datasource": {
+        "type": "grafana-clickhouse-datasource",
+        "uid": "clickhouse"
+      },
+      "gridPos": {
+        "x": 12,
+        "y": 33,
+        "w": 12,
+        "h": 8
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "grafana-clickhouse-datasource",
+            "uid": "clickhouse"
+          },
+          "editorType": "sql",
+          "format": 1,
+          "queryType": "table",
+          "rawSql": "SELECT window_start, top_country, round(top_share * 100, 1) AS share_pct, countries, events FROM gdelt.geo_concentration WHERE granularity = '${granularity}' AND $__timeFilter(window_start) ORDER BY window_start DESC LIMIT 12"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {},
+        "overrides": []
+      },
+      "options": {}
+    },
+    {
+      "id": 15,
+      "type": "timeseries",
+      "title": "End-to-end latency per micro-batch (publish -> ClickHouse)",
+      "description": "",
+      "datasource": {
+        "type": "grafana-clickhouse-datasource",
+        "uid": "clickhouse"
+      },
+      "gridPos": {
+        "x": 0,
+        "y": 41,
+        "w": 12,
+        "h": 8
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "grafana-clickhouse-datasource",
+            "uid": "clickhouse"
+          },
+          "editorType": "sql",
+          "format": 0,
+          "queryType": "timeseries",
+          "rawSql": "SELECT inserted_at AS time, record_type, end_to_end_s FROM gdelt.pipeline_latency_batches WHERE $__timeFilter(inserted_at) ORDER BY time"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "s",
+          "custom": {
+            "drawStyle": "line",
+            "lineWidth": 1,
+            "fillOpacity": 10,
+            "showPoints": "never",
+            "stacking": {
+              "mode": "none"
+            }
+          }
+        },
+        "overrides": []
+      },
+      "options": {
+        "legend": {
+          "displayMode": "list",
+          "placement": "bottom"
+        },
+        "tooltip": {
+          "mode": "multi",
+          "sort": "desc"
+        }
+      },
+      "timeFrom": "3h",
+      "hideTimeOverride": false
+    },
+    {
+      "id": 16,
+      "type": "timeseries",
+      "title": "Spark processing rate (rows/s per query)",
+      "description": "",
+      "datasource": {
+        "type": "grafana-clickhouse-datasource",
+        "uid": "clickhouse"
+      },
+      "gridPos": {
+        "x": 12,
+        "y": 41,
+        "w": 12,
+        "h": 8
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "grafana-clickhouse-datasource",
+            "uid": "clickhouse"
+          },
+          "editorType": "sql",
+          "format": 0,
+          "queryType": "timeseries",
+          "rawSql": "SELECT ts AS time, query, processed_rows_per_sec FROM gdelt.stream_progress WHERE $__timeFilter(ts) AND num_input_rows > 0 ORDER BY time"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "short",
+          "custom": {
+            "drawStyle": "line",
+            "lineWidth": 1,
+            "fillOpacity": 10,
+            "showPoints": "never",
+            "stacking": {
+              "mode": "none"
+            }
+          }
+        },
+        "overrides": []
+      },
+      "options": {
+        "legend": {
+          "displayMode": "list",
+          "placement": "bottom"
+        },
+        "tooltip": {
+          "mode": "multi",
+          "sort": "desc"
+        }
+      },
+      "timeFrom": "3h",
+      "hideTimeOverride": false
+    },
+    {
+      "id": 17,
+      "type": "timeseries",
+      "title": "Ingest rate (records/s into Kafka)",
+      "description": "",
+      "datasource": {
+        "type": "grafana-clickhouse-datasource",
+        "uid": "clickhouse"
+      },
+      "gridPos": {
+        "x": 0,
+        "y": 49,
+        "w": 12,
+        "h": 8
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "grafana-clickhouse-datasource",
+            "uid": "clickhouse"
+          },
+          "editorType": "sql",
+          "format": 0,
+          "queryType": "timeseries",
+          "rawSql": "SELECT time, topic, greatest(d_off, 0) / d_s AS records_per_s FROM ( SELECT ts AS time, topic, end_offset - lagInFrame(end_offset) OVER w AS d_off, dateDiff('millisecond', lagInFrame(ts) OVER w, ts) / 1000 AS d_s FROM gdelt.kafka_offsets WHERE consumer_group = '' AND $__timeFilter(ts) WINDOW w AS (PARTITION BY topic ORDER BY ts ROWS BETWEEN 1 PRECEDING AND CURRENT ROW)) WHERE d_s > 0 AND d_s < 3600 ORDER BY time"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "short",
+          "custom": {
+            "drawStyle": "line",
+            "lineWidth": 1,
+            "fillOpacity": 10,
+            "showPoints": "never",
+            "stacking": {
+              "mode": "none"
+            }
+          }
+        },
+        "overrides": []
+      },
+      "options": {
+        "legend": {
+          "displayMode": "list",
+          "placement": "bottom"
+        },
+        "tooltip": {
+          "mode": "multi",
+          "sort": "desc"
+        }
+      },
+      "timeFrom": "3h",
+      "hideTimeOverride": false
+    },
+    {
+      "id": 18,
+      "type": "timeseries",
+      "title": "Consumer lag (Spark from progress, ClickHouse from Kafka groups)",
+      "description": "",
+      "datasource": {
+        "type": "grafana-clickhouse-datasource",
+        "uid": "clickhouse"
+      },
+      "gridPos": {
+        "x": 12,
+        "y": 49,
+        "w": 12,
+        "h": 8
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "grafana-clickhouse-datasource",
+            "uid": "clickhouse"
+          },
+          "editorType": "sql",
+          "format": 0,
+          "queryType": "timeseries",
+          "rawSql": "SELECT time, consumer, lag FROM ( SELECT ts AS time, toString(query) AS consumer, kafka_lag AS lag FROM gdelt.stream_progress WHERE $__timeFilter(ts) UNION ALL SELECT ts AS time, toString(consumer_group) AS consumer, lag FROM gdelt.kafka_offsets WHERE consumer_group != '' AND $__timeFilter(ts)) ORDER BY time"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "short",
+          "custom": {
+            "drawStyle": "line",
+            "lineWidth": 1,
+            "fillOpacity": 10,
+            "showPoints": "never",
+            "stacking": {
+              "mode": "none"
+            }
+          }
+        },
+        "overrides": []
+      },
+      "options": {
+        "legend": {
+          "displayMode": "list",
+          "placement": "bottom"
+        },
+        "tooltip": {
+          "mode": "multi",
+          "sort": "desc"
+        }
+      },
+      "timeFrom": "3h",
+      "hideTimeOverride": false
+    }
+  ]
+}

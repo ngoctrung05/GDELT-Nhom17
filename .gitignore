@@ -1,0 +1,34 @@
+# Python
+__pycache__/
+*.py[cod]
+*.egg-info/
+.venv/
+venv/
+
+# Data & logs
+data/
+*.log
+
+# Local overrides & generated report intermediates
+.env
+docs/.dq_*.md
+docs/.w5_*.md
+docs/.w5_*.log
+docs/.w6_*.md
+docs/.w7_live/
+
+# IDE
+.vscode/
+.idea/
+
+# OS
+.DS_Store
+Thumbs.db
+
+# Kubernetes deployment: local config and generated credentials
+k8s/config.env
+k8s/.secrets/
+
+# reports.sh intermediates (assembled into docs/cluster/*.md)
+docs/cluster/.*.md
+docs/cluster/live_start_ts

@@ -1,0 +1,58 @@
+# ClickHouse serving layer. Init SQL (docker/clickhouse/init/*.sql) and the
+# network user (docker/clickhouse/users.d/gdelt.xml) come from ConfigMaps that
+# k8s/bin/deploy.sh builds from the repo files. Init scripts run only on an
+# empty volume; re-apply with k8s/bin/apply-clickhouse-schema.sh [--reset].
+apiVersion: v1
+kind: Service
+metadata:
+  name: clickhouse
+spec:
+  selector: {app: clickhouse}
+  ports:
+    - {name: http, port: 8123}
+    - {name: native, port: 9000}
+---
+apiVersion: apps/v1
+kind: StatefulSet
+metadata:
+  name: clickhouse
+spec:
+  serviceName: clickhouse
+  replicas: 1
+  selector:
+    matchLabels: {app: clickhouse}
+  template:
+    metadata:
+      labels: {app: clickhouse}
+    spec:
+      containers:
+        - name: clickhouse
+          image: clickhouse/clickhouse-server:24.8-alpine
+          ports:
+            - {containerPort: 8123, name: http}
+            - {containerPort: 9000, name: native}
+          env:
+            - name: CLICKHOUSE_GDELT_PASSWORD
+              valueFrom: {secretKeyRef: {name: gdelt-secrets, key: CLICKHOUSE_PASSWORD}}
+          readinessProbe:
+            httpGet: {path: /ping, port: 8123}
+            periodSeconds: 10
+          resources:
+            requests: {cpu: 300m, memory: 1Gi}
+            limits: {memory: 3Gi}
+          volumeMounts:
+            - {name: data, mountPath: /var/lib/clickhouse}
+            - {name: init, mountPath: /docker-entrypoint-initdb.d}
+            - {name: users, mountPath: /etc/clickhouse-server/users.d/gdelt.xml, subPath: gdelt.xml}
+      volumes:
+        - name: init
+          configMap: {name: clickhouse-init}
+        - name: users
+          configMap: {name: clickhouse-users}
+  volumeClaimTemplates:
+    - metadata:
+        name: data
+      spec:
+        accessModes: ["ReadWriteOnce"]
+        resources:
+          requests: {storage: 10Gi}

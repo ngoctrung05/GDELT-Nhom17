@@ -1,0 +1,14 @@
+# Base manifests shared by every target. Overlays: overlays/k3d (laptop),
+# overlays/gke (Google Kubernetes Engine). Deployed by k8s/bin/deploy.sh,
+# which also creates the namespace, the Secrets and the ConfigMaps built
+# from repo files (ClickHouse SQL, Grafana provisioning) — keep those files
+# in one place (docker/) for Compose and Kubernetes alike.
+apiVersion: kustomize.config.k8s.io/v1beta1
+kind: Kustomization
+resources:
+  - rbac-spark.yaml
+  - kafka.yaml
+  - lake-catalog.yaml
+  - clickhouse.yaml
+  - grafana.yaml
+  - ingest.yaml

@@ -1,0 +1,6 @@
+{
+  "name": "GDELT Events Streaming Job",
+  "type": "flink",
+  "version": "1.18",
+  "description": "Skeleton Flink streaming job consuming GDELT raw events from Kafka and writing aggregated outputs to the gold layer."
+}

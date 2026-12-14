@@ -1,0 +1,63 @@
+# Long-running ingestion-side processes (image gdelt-ingest):
+#   ingest-follow  live tail of GDELT lastupdate.txt (Events + GKG). Starts
+#                  at 0 replicas — scale to 1 when live ingestion should run:
+#                  kubectl -n gdelt scale deploy/ingest-follow --replicas=1
+#   kafka-lag      Kafka offsets / consumer lag -> ClickHouse every 10 s.
+# Backfills and replays run as Jobs (k8s/bin/ingest-job.sh).
+#
+# Service account gdelt-ingest: no Kubernetes permissions; on GKE it carries
+# the Workload Identity annotation that lets the producer/replay/inventory
+# reach the raw-zone bucket without any key.
+apiVersion: v1
+kind: ServiceAccount
+metadata:
+  name: gdelt-ingest
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: ingest-follow
+spec:
+  replicas: 0
+  selector:
+    matchLabels: {app: ingest-follow}
+  template:
+    metadata:
+      labels: {app: ingest-follow}
+    spec:
+      serviceAccountName: gdelt-ingest
+      containers:
+        - name: ingest
+          image: __REGISTRY__/gdelt-ingest:__TAG__
+          imagePullPolicy: IfNotPresent
+          args: ["--follow", "--poll-seconds", "60"]
+          envFrom:
+            - configMapRef: {name: gdelt-config}
+            - secretRef: {name: gdelt-secrets}
+          resources:
+            requests: {cpu: 100m, memory: 256Mi}
+            limits: {memory: 768Mi}
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: kafka-lag
+spec:
+  replicas: 1
+  selector:
+    matchLabels: {app: kafka-lag}
+  template:
+    metadata:
+      labels: {app: kafka-lag}
+    spec:
+      containers:
+        - name: monitor
+          image: __REGISTRY__/gdelt-ingest:__TAG__
+          imagePullPolicy: IfNotPresent
+          command: ["python", "/app/src/monitoring/kafka_lag.py", "--interval", "10"]
+          envFrom:
+            - configMapRef: {name: gdelt-config}
+            - secretRef: {name: gdelt-secrets}
+          resources:
+            requests: {cpu: 50m, memory: 128Mi}
+            limits: {memory: 256Mi}

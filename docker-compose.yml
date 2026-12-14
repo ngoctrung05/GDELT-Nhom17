@@ -1,0 +1,235 @@
+services:
+  kafka:
+    # Survive crashes so LocalStack/Kafka state and named volumes stay
+    # attached to the same running container (lesson from W5: a recreated
+    # LocalStack lost the lake objects and Iceberg pointers dangled).
+    restart: unless-stopped
+    image: apache/kafka:3.9.1
+    container_name: gdelt-kafka
+    ports:
+      - "9092:9092"          # EXTERNAL listener for host tools (producer, scripts)
+    environment:
+      KAFKA_NODE_ID: 1
+      KAFKA_PROCESS_ROLES: broker,controller
+      # Dual listeners: host tools connect at localhost:9092, containers at kafka:29092.
+      # Clients MUST use the advertised name of the listener they connect through.
+      KAFKA_LISTENERS: EXTERNAL://:9092,INTERNAL://:29092,CONTROLLER://:9093
+      KAFKA_ADVERTISED_LISTENERS: EXTERNAL://localhost:9092,INTERNAL://kafka:29092
+      KAFKA_LISTENER_SECURITY_PROTOCOL_MAP: CONTROLLER:PLAINTEXT,EXTERNAL:PLAINTEXT,INTERNAL:PLAINTEXT
+      KAFKA_INTER_BROKER_LISTENER_NAME: INTERNAL
+      KAFKA_CONTROLLER_LISTENER_NAMES: CONTROLLER
+      KAFKA_CONTROLLER_QUORUM_VOTERS: 1@kafka:9093
+      KAFKA_OFFSETS_TOPIC_REPLICATION_FACTOR: 1
+      KAFKA_AUTO_CREATE_TOPICS_ENABLE: "false"
+      KAFKA_LOG_RETENTION_HOURS: 168
+      KAFKA_LOG_DIRS: /var/lib/kafka/data
+    volumes:
+      - kafka-data:/var/lib/kafka/data
+    networks:
+      - gdelt-net
+
+  # Raw-zone object storage, S3-compatible API.
+  # MinIO is no longer publicly distributed (Docker Hub/ghcr/binaries all removed in
+  # 2025 — HTTP 410), which breaks reproducible course builds; LocalStack provides the
+  # same S3 API surface (versioning, bucket metadata) and is pullable by any teammate.
+  # All clients talk S3 via endpoint + path-style, so the endpoint is swappable.
+  s3:
+    # Survive crashes so LocalStack/Kafka state and named volumes stay
+    # attached to the same running container (lesson from W5: a recreated
+    # LocalStack lost the lake objects and Iceberg pointers dangled).
+    restart: unless-stopped
+    image: localstack/localstack:4.14
+    container_name: gdelt-s3
+    ports:
+      - "4566:4566"          # single edge port for all S3 ops (host: awslocal/CLI)
+    environment:
+      SERVICES: s3
+      DEBUG: "0"
+      AWS_DEFAULT_REGION: us-east-1
+    volumes:
+      - s3-data:/var/lib/localstack
+      # Buckets are created idempotently when LocalStack reports ready.
+      - ./docker/localstack/init:/etc/localstack/init/ready.d:ro
+    networks:
+      - gdelt-net
+
+  # Iceberg catalog backend (JdbcCatalog). Database `iceberg` is created by the image;
+  # Iceberg creates its own `iceberg` schema/tables on first connect.
+  lake-catalog:
+    # Survive crashes so LocalStack/Kafka state and named volumes stay
+    # attached to the same running container (lesson from W5: a recreated
+    # LocalStack lost the lake objects and Iceberg pointers dangled).
+    restart: unless-stopped
+    image: postgres:17
+    container_name: gdelt-lake-catalog
+    environment:
+      POSTGRES_DB: iceberg
+      POSTGRES_USER: iceberg
+      POSTGRES_PASSWORD: ${LAKE_CATALOG_PASSWORD:-iceberg}
+    volumes:
+      - lake-catalog-data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U iceberg -d iceberg"]
+      interval: 5s
+      timeout: 3s
+      retries: 12
+    networks:
+      - gdelt-net
+
+  # One-shot Spark runtime for lake jobs (silver build, DQ report).
+  # Run via scripts, e.g.:  docker compose run --rm spark spark-submit /workspace/src/silver/silver_job.py
+  spark:
+    build:
+      context: .
+      dockerfile: docker/spark/Dockerfile
+    image: gdelt-spark:3.5.5
+    profiles: ["jobs"]
+    working_dir: /workspace
+    environment:
+      KAFKA_BOOTSTRAP: kafka:29092
+      S3_ENDPOINT_URL: http://s3:4566
+      S3_ACCESS_KEY_ID: ${S3_ACCESS_KEY_ID:-test}
+      S3_SECRET_ACCESS_KEY: ${S3_SECRET_ACCESS_KEY:-test}
+      S3_REGION: us-east-1
+      LAKE_CATALOG_URI: jdbc:postgresql://lake-catalog:5432/iceberg
+      LAKE_CATALOG_USER: iceberg
+      LAKE_CATALOG_PASSWORD: ${LAKE_CATALOG_PASSWORD:-iceberg}
+      LAKE_WAREHOUSE: s3://gdelt-lake/warehouse
+      # Job knobs documented as env overrides (README.md) must actually reach
+      # `compose run` containers — host env is NOT inherited otherwise, so
+      # every script-settable variable is interpolated here with its default.
+      # (W5 lesson: GOLD_WATERMARK/GOLD_MAX_PER_TRIGGER/GOLD_CHECKPOINT_BASE
+      # silently fell back to defaults until this passthrough existed.)
+      KAFKA_TOPIC: ${KAFKA_TOPIC:-gdelt-events-raw}
+      KAFKA_GKG_TOPIC: ${KAFKA_GKG_TOPIC:-gdelt-gkg-raw}
+      S3_RAW_BUCKET: ${S3_RAW_BUCKET:-gdelt-raw}
+      GKG_SILVER_GROUP_ID: ${GKG_SILVER_GROUP_ID:-gdelt-gkg-silver}
+      STREAM_STARTING_OFFSETS: ${STREAM_STARTING_OFFSETS:-earliest}
+      SILVER_GROUP_ID: ${SILVER_GROUP_ID:-gdelt-silver-builder}
+      SILVER_MAX_PER_TRIGGER: ${SILVER_MAX_PER_TRIGGER:-2000000}
+      GOLD_TOPIC: ${GOLD_TOPIC:-gdelt-aggregates-gold}
+      GOLD_GROUP_PREFIX: ${GOLD_GROUP_PREFIX:-gdelt-gold}
+      GOLD_CHECKPOINT_BASE: ${GOLD_CHECKPOINT_BASE:-/opt/spark/checkpoints}
+      GOLD_WATERMARK: ${GOLD_WATERMARK:-48 hours}
+      GOLD_MAX_PER_TRIGGER: ${GOLD_MAX_PER_TRIGGER:-500000}
+      GOLD_TABLE_SUFFIX: ${GOLD_TABLE_SUFFIX:-}
+      GOLD_OUTPUT_MODE: ${GOLD_OUTPUT_MODE:-update}
+      GOLD_ONLY: ${GOLD_ONLY:-}
+      SPARK_STATE_STORE: ${SPARK_STATE_STORE:-rocksdb}
+      BURST_TOPIC: ${BURST_TOPIC:-gdelt-bursts}
+      BURST_MIN_COUNT: ${BURST_MIN_COUNT:-0}
+      BURST_Z: ${BURST_Z:-3.0}
+      BURST_LIFT: ${BURST_LIFT:-3.0}
+      BURST_BASELINE_24H: ${BURST_BASELINE_24H:-28}
+      BURST_BASELINE_1H: ${BURST_BASELINE_1H:-168}
+      BURST_BASELINE_15M: ${BURST_BASELINE_15M:-96}
+      # Metrics listener -> ClickHouse (common/metrics.py); METRICS_ENABLED=0 disables
+      CLICKHOUSE_URL: http://clickhouse:8123
+      CLICKHOUSE_USER: gdelt
+      CLICKHOUSE_PASSWORD: ${CLICKHOUSE_PASSWORD:-gdelt}
+      METRICS_ENABLED: ${METRICS_ENABLED:-1}
+    volumes:
+      - .:/workspace
+      # Streaming checkpoints survive `compose run` exits (W5 resume point,
+      # W11 fault-injection evidence). The bind-mounted repo is NOT writable
+      # by the container uid, so checkpoints live on a named volume.
+      - spark-checkpoints:/opt/spark/checkpoints
+    depends_on:
+      - kafka
+      - s3
+      - lake-catalog
+    networks:
+      - gdelt-net
+
+  # Containerized ingestion (same code as the host venv). Default command is
+  # the live follower; override for backfill/replay, e.g.
+  #   docker compose run --rm ingest --start-date 2024-01-03
+  #   docker compose run --rm --entrypoint python ingest \
+  #     /app/src/ingestion/replay.py --start 2024-01-02 --slot-seconds 20
+  # `docker compose --profile live up -d ingest` keeps the follower running.
+  ingest:
+    build:
+      context: .
+      dockerfile: docker/ingest/Dockerfile
+    image: gdelt-ingest:2.0
+    profiles: ["jobs", "live"]
+    restart: unless-stopped
+    environment:
+      KAFKA_BOOTSTRAP: kafka:29092
+      KAFKA_TOPIC: ${KAFKA_TOPIC:-gdelt-events-raw}
+      KAFKA_GKG_TOPIC: ${KAFKA_GKG_TOPIC:-gdelt-gkg-raw}
+      GDELT_FEEDS: ${GDELT_FEEDS:-events,gkg}
+      S3_ENDPOINT_URL: http://s3:4566
+      S3_ACCESS_KEY_ID: ${S3_ACCESS_KEY_ID:-test}
+      S3_SECRET_ACCESS_KEY: ${S3_SECRET_ACCESS_KEY:-test}
+      S3_RAW_BUCKET: ${S3_RAW_BUCKET:-gdelt-raw}
+    depends_on:
+      - kafka
+      - s3
+    networks:
+      - gdelt-net
+
+  # Serving layer (W5: tables + Gold topic consumer prepared; W7: dashboards).
+  # Consumes gdelt-aggregates-gold via Kafka engine into ReplacingMergeTree
+  # tables, so aggregate revisions upsert in place (new consumer groups read
+  # the Gold topic from its earliest offset; kafka_auto_offset_reset does NOT
+  # exist as a setting in 24.8 — a bad one aborted init scripts silently).
+  clickhouse:
+    # Survive crashes so LocalStack/Kafka state and named volumes stay
+    # attached to the same running container (lesson from W5: a recreated
+    # LocalStack lost the lake objects and Iceberg pointers dangled).
+    restart: unless-stopped
+    image: clickhouse/clickhouse-server:24.8-alpine
+    container_name: gdelt-clickhouse
+    ulimits:
+      nofile: { soft: 65536, hard: 65536 }   # Kafka engine consumer fds
+    ports:
+      - "8123:8123"          # HTTP interface for host queries / W7 Grafana
+    environment:
+      CLICKHOUSE_GDELT_PASSWORD: ${CLICKHOUSE_PASSWORD:-gdelt}
+    volumes:
+      - clickhouse-data:/var/lib/clickhouse
+      - ./docker/clickhouse/init:/docker-entrypoint-initdb.d:ro
+      # network user `gdelt` (Grafana, host scripts, Spark metrics)
+      - ./docker/clickhouse/users.d/gdelt.xml:/etc/clickhouse-server/users.d/gdelt.xml:ro
+    depends_on:
+      - kafka
+    networks:
+      - gdelt-net
+
+  # Dashboards (W7). Provisioned datasource (ClickHouse, user `gdelt`) and
+  # dashboard from docker/grafana/ — http://localhost:3000 (anonymous
+  # viewer; admin password GRAFANA_ADMIN_PASSWORD, default "admin").
+  grafana:
+    restart: unless-stopped
+    image: grafana/grafana:11.3.0
+    container_name: gdelt-grafana
+    ports:
+      - "3000:3000"
+    environment:
+      GF_INSTALL_PLUGINS: grafana-clickhouse-datasource
+      GF_SECURITY_ADMIN_PASSWORD: ${GRAFANA_ADMIN_PASSWORD:-admin}
+      GF_AUTH_ANONYMOUS_ENABLED: "true"
+      GF_AUTH_ANONYMOUS_ORG_ROLE: Viewer
+      GF_DASHBOARDS_DEFAULT_HOME_DASHBOARD_PATH: /etc/grafana/dashboards/gdelt.json
+      CLICKHOUSE_PASSWORD: ${CLICKHOUSE_PASSWORD:-gdelt}
+    volumes:
+      - grafana-data:/var/lib/grafana
+      - ./docker/grafana/provisioning:/etc/grafana/provisioning:ro
+      - ./docker/grafana/dashboards:/etc/grafana/dashboards:ro
+    depends_on:
+      - clickhouse
+    networks:
+      - gdelt-net
+
+volumes:
+  grafana-data:
+  kafka-data:
+  s3-data:
+  lake-catalog-data:
+  spark-checkpoints:
+  clickhouse-data:
+
+networks:
+  gdelt-net:
+    driver: bridge

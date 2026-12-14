@@ -1,0 +1,32 @@
+apiVersion: apps/v1
+kind: StatefulSet
+metadata:
+  name: kafka
+spec:
+  replicas: 3
+  template:
+    spec:
+      affinity:
+        # One broker per node, so killing a node loses one replica (RF 3,
+        # min ISR 2). Required, not preferred: when the node pool was
+        # replaced, the soft rule let the scheduler (image locality) put all
+        # three brokers on one node. 4 nodes > 3 brokers, so a broker whose
+        # node is gone can still move (its zonal disk re-attaches).
+        podAntiAffinity:
+          requiredDuringSchedulingIgnoredDuringExecution:
+            - topologyKey: kubernetes.io/hostname
+              labelSelector:
+                matchLabels: {app: kafka}
+      containers:
+        - name: kafka
+          env:
+            - name: KAFKA_CONTROLLER_QUORUM_VOTERS
+              value: "0@kafka-0.kafka-headless:9093,1@kafka-1.kafka-headless:9093,2@kafka-2.kafka-headless:9093"
+            - {name: KAFKA_OFFSETS_TOPIC_REPLICATION_FACTOR, value: "3"}
+            - {name: KAFKA_TRANSACTION_STATE_LOG_REPLICATION_FACTOR, value: "3"}
+            - {name: KAFKA_TRANSACTION_STATE_LOG_MIN_ISR, value: "2"}
+            - {name: KAFKA_DEFAULT_REPLICATION_FACTOR, value: "3"}
+            - {name: KAFKA_MIN_INSYNC_REPLICAS, value: "2"}
+            # 14 days: the backfill of day 1 must still be in Kafka at the end
+            # of a 5-6 day run (the raw zone on GCS stays the system of record)
+            - {name: KAFKA_LOG_RETENTION_HOURS, value: "336"}
